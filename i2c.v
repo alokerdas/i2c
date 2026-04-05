@@ -6,46 +6,66 @@ module i2c (
   input reset,
   input clock_in,
   input load, // interface with other ip
-  input unload, // interface with other ip
+  input chipEn, // interface with other ip
   input [7:0] datain, // interface with other ip
   inout SDA, // bi-directional data line
-  inout SCL, // bi-directional clock line, master controls
+  output reg SCL, // bi-directional clock line, master controls
   output reg [7:0] dataout // interface with other ip
 );
 
-  wire cntRst, ss;
-  reg [7:0] datareg, addreg;
-  reg [3:0] cntreg;
+  reg sdaReg;
+  reg [1:0] state;
+  reg [7:0] datareg;
+  reg [2:0] cntreg;
 
-  assign SDA = datareg[7];
-  assign ss = |cntreg;
-  assign SCL = ss & clock_in;
+  assign SDA = sdaReg;
+  always @(posedge clock_in or posedge reset) begin
+    if (reset) begin
+      datareg <= 0;
+    end else if (chipEn && (cntreg == 0))begin
+      datareg <= datain;
+    end
+  end
 
   always @(posedge clock_in or posedge reset) begin
     if (reset) begin
-      datareg  <= 8'h00;
-    end else if (load) begin
-      datareg <= datain;
+      state <= 0;
+      cntreg <= 0;
+      sdaReg <= 1;
+      SCL <= 1;
     end else begin
-      datareg <= datareg << 1;
-      if (~ssn_in)
-        datareg[0] <= miso;
+      case (state)
+        0: begin
+          if (chipEn) begin
+	    sdaReg <= 0;
+            state <= state + 1;
+	  end
+	end
+        1: begin
+	  SCL <= ~SCL;
+	  if (SCL == 0) begin
+	    sdaReg <= datareg[7];
+	    datareg <= datareg << 1;
+	    if (cntreg == 7) begin
+	      if (chipEn == 0) begin
+                state <= state + 1;
+	      end
+	    end
+	    cntreg <= cntreg + 1;
+	  end
+	end
+        default: begin
+	  sdaReg <= 1;
+	  SCL <= 1;
+          state <= state + 1;
+	end
+      endcase
     end
   end
 
   always_latch begin
-    if (unload) begin
+    if (!load && chipEn) begin
       dataout = datareg;
-    end
-  end
-
-  assign cntRst = reset | (cntreg[0] & cntreg[3]);
-  // Converted to sync reset to avoid loop errors
-  always @(posedge clock_in) begin
-    if (cntRst) begin
-      cntreg  <= 4'h0;
-    end else if (ss || load) begin
-      cntreg  <= cntreg + 1;
     end
   end
 
