@@ -13,7 +13,7 @@ module testbench;
     datin = 8'h53;
     #5 rs = 1;
     #30 rs = 0;
-    #80 cs = 1;
+    #80 cs = 1; #20 cs = 0;
     #900 $finish;
   end 
 

@@ -31,19 +31,21 @@ module i2c (
         0: begin
           if (chipEn) begin
 	    sdaReg <= 0;
+	    datareg <= datain;
+	    cntreg <= cntreg + 1;
             state <= state + 1;
-            if (cntreg == 0) begin
-              datareg <= datain;
-	    end
 	  end
 	end
         1: begin
 	  SCL <= ~SCL;
 	  if (SCL == 0) begin
-	    sdaReg <= datareg[7];
-	    datareg <= datareg << 1;
-	    if (cntreg == 7) begin
-	      if (chipEn == 0) begin
+	    if (cntreg) begin
+	      sdaReg <= datareg[7];
+	      datareg <= datareg << 1;
+            end else begin
+	      if (chipEn) begin
+		datareg <= datain;
+              end else begin
                 state <= state + 1;
 	      end
 	    end
