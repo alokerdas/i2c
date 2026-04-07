@@ -21,17 +21,10 @@ module i2c (
   assign SDA = sdaReg;
   always @(posedge clock_in or posedge reset) begin
     if (reset) begin
-      datareg <= 0;
-    end else if (chipEn && (cntreg == 0))begin
-      datareg <= datain;
-    end
-  end
-
-  always @(posedge clock_in or posedge reset) begin
-    if (reset) begin
       state <= 0;
       cntreg <= 0;
       sdaReg <= 1;
+      datareg <= 0;
       SCL <= 1;
     end else begin
       case (state)
@@ -39,6 +32,9 @@ module i2c (
           if (chipEn) begin
 	    sdaReg <= 0;
             state <= state + 1;
+            if (cntreg == 0) begin
+              datareg <= datain;
+	    end
 	  end
 	end
         1: begin
