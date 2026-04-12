@@ -9,11 +9,11 @@ module i2c (
   input chipEn, // interface with other ip
   input [7:0] datain, // interface with other ip
   inout SDA, // bi-directional data line
-  output reg SCL, // bi-directional clock line, master controls
+  output reg SCL, // clock line, master controls
   output reg [7:0] dataout // interface with other ip
 );
 
-  reg sdaReg;
+  reg sdaReg, wrBit;
   reg [1:0] state;
   reg [7:0] datareg;
   reg [2:0] cntreg;
@@ -43,6 +43,7 @@ module i2c (
 	      sdaReg <= datareg[7];
 	      datareg <= datareg << 1;
             end else begin
+	      wrBit = datareg[7];
 	      if (chipEn) begin
 		datareg <= datain;
               end else begin
@@ -52,10 +53,26 @@ module i2c (
 	    cntreg <= cntreg + 1;
 	  end
 	end
+        2: begin
+	  if (!SDA) begin
+            state <= state + 1;
+	    if (wrBit) begin
+	      datareg[0] <= SDA;
+            end else begin
+	      if (chipEn) begin
+	        datareg <= datain;
+	      end
+	    end
+          end else begin
+            state <= state + 3;
+	  end
+	end
         default: begin
-	  sdaReg <= 1;
-	  SCL <= 1;
-          state <= state + 1;
+	  cntreg <= cntreg + 1;
+	  datareg <= datareg << 1;
+	  if (cntreg == 0) begin
+            state <= state + 3;
+	  end
 	end
       endcase
     end
